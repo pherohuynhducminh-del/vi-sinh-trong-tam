@@ -167,6 +167,7 @@ function renderStudyCatalog() {
   }
   if (S.learning) main.unshift(learningButton('Tiếp tục phiên đã lưu', 'data-learning-resume'));
   $('learningMain').innerHTML = main.join('');
+  updateLearningFilterCounts();
   $('studyChapters').innerHTML = topicList().map(chapter => {
     const questions = scopeQuestions(chapter);
     const launch = `data-learning-action="${action}" data-scope="${esc(chapter)}"`;
@@ -290,21 +291,40 @@ $('learningLevel').innerHTML = '<option value="all">Tất cả cấp độ</opti
   Object.entries(STUDY_LEVELS).map(([key, value]) => `<option value="${key}">${key} · ${value}</option>`).join('');
 $('learningMethod').innerHTML = '<option value="all">Tất cả cách ôn</option>' +
   Object.entries(STUDY_METHODS).map(([key, value]) => `<option value="${key}">${value}</option>`).join('');
-$('learningFilter').onsubmit = event => {
-  event.preventDefault();
+function getLearningFilter() {
   const scope = $('learningScope').value;
   const action = $('learningGroup').value;
   const term = foldSearch($('learningSearch').value);
   const type = $('learningType').value;
   const level = $('learningLevel').value;
   const method = $('learningMethod').value;
-  const ids = scopeQuestions(scope).filter(q => {
-    const profile = studyProfileFor(q);
-    return matchesLearningAction(q, action) && matchesSearch(q, term) &&
-      (type === 'all' || q.options.length === Number(type)) &&
-      (level === 'all' || profile.level === Number(level)) &&
-      (method === 'all' || profile.method === method);
-  }).map(q => q.id);
+  const pool = scopeQuestions(scope).filter(q =>
+    matchesLearningAction(q, action) && matchesSearch(q, term) &&
+    (type === 'all' || q.options.length === Number(type)));
+  return { scope, action, term, type, level, method, pool };
+}
+const levelMatches = (q, level) => level === 'all' || studyProfileFor(q).level === Number(level);
+const methodMatches = (q, method) => method === 'all' || studyProfileFor(q).method === method;
+function updateLearningFilterCounts() {
+  const { pool, level, method } = getLearningFilter();
+  const byLevel = pool.filter(q => methodMatches(q, method));
+  const byMethod = pool.filter(q => levelMatches(q, level));
+  for (const option of $('learningLevel').options) {
+    const label = option.value === 'all' ? 'Tất cả cấp độ' : option.value + ' · ' + STUDY_LEVELS[option.value];
+    option.textContent = label + ' (' + byLevel.filter(q => levelMatches(q, option.value)).length + ')';
+  }
+  for (const option of $('learningMethod').options) {
+    const label = option.value === 'all' ? 'Tất cả cách ôn' : STUDY_METHODS[option.value];
+    option.textContent = label + ' (' + byMethod.filter(q => methodMatches(q, option.value)).length + ')';
+  }
+  $('learningMatchCount').textContent = byLevel.filter(q => levelMatches(q, level)).length + ' câu phù hợp';
+}
+$('learningFilter').addEventListener('input', updateLearningFilterCounts);
+$('learningFilter').addEventListener('change', updateLearningFilterCounts);
+$('learningFilter').onsubmit = event => {
+  event.preventDefault();
+  const { scope, action, term, type, level, method, pool } = getLearningFilter();
+  const ids = pool.filter(q => levelMatches(q, level) && methodMatches(q, method)).map(q => q.id);
   const hasCustomFilter = term || [type, level, method].some(value => value !== 'all');
   startLearning(scope, action === 'all' && hasCustomFilter ? 'custom' : action, ids);
 };

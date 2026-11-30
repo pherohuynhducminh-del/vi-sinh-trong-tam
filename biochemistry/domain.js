@@ -16,11 +16,12 @@ function foldSearch(s){return String(s).toLowerCase().normalize('NFD').replace(/
 const STUDY_LEVELS = { 1: 'Nhớ', 2: 'Hiểu và phân biệt', 3: 'Vận dụng' };
 const STUDY_METHODS = {
   recall: 'Học thuộc', compare: 'So sánh', map: 'Vẽ sơ đồ',
-  calculate: 'Tính toán', scenario: 'Giải tình huống', explain: 'Giải thích nguyên nhân'
+  calculate: 'Tính toán', scenario: 'Giải tình huống', explain: 'Giải thích nguyên nhân',
+  eliminate: 'Loại trừ / xét mệnh đề'
 };
 
 function classifyStudyQuestion(question) {
-  const stem = foldSearch(question);
+  const stem = foldSearch(question).replace(/\s+/g, ' ');
   if (/\b(tinh (?:so|luong|nong do|tong|gia tri|hieu suat|the tich|khoi luong)|bao nhieu (?:atp|mol|gam)|bao nhieu phan tu (?:atp|nad[h]?))\b/.test(stem) &&
       (/(?:\d|mot phan tu|mot mol|hoan toan|oxy hoa|oxi hoa|thoai hoa|ty le|ti le)/.test(stem) || !stem.includes('bao nhieu'))) {
     return { level: 3, method: 'calculate' };
@@ -29,14 +30,24 @@ function classifyStudyQuestion(question) {
       /\b(neu|co ket qua|co nong do|du doan|tang|giam|thay doi|phu hop|chan doan|xay ra|vi sao|tai sao)\b/.test(stem)) {
     return { level: 3, method: 'scenario' };
   }
-  if (/\b(so sanh|phan biet|khac nhau|giong nhau|khac voi|so voi|trai nguoc)\b/.test(stem)) {
+  if (/\b(benh nhan|hoi chung|benh ly|nguoi benh)\b/.test(stem) &&
+      /\b(co ket qua|vua co|xet nghiem cho thay|xet nghiem (?:thay|ghi nhan)|nong do .* (?:mmol|mg|g\/l)|trieu chung .* kem)\b/.test(stem)) {
+    return { level: 3, method: 'scenario' };
+  }
+  if (/chon (?:tap hop|to hop) (?:dung|sai)|(?:1[.)].*2[.)].*3[.)])/.test(stem)) {
+    return { level: 2, method: 'eliminate' };
+  }
+  if (/\b(so sanh|phan biet|khac nhau|giong nhau|khac voi|so voi|trai nguoc|tuong dong|uu diem|nhuoc diem|moi quan he giua)\b/.test(stem)) {
     return { level: 2, method: 'compare' };
   }
-  if (/\b(thu tu|trinh tu|tiep theo|truoc do|tu .* thanh|duong di)\b/.test(stem)) {
+  if (/\b(thu tu|trinh tu|tiep theo|truoc do|tu .* thanh|duong di|tao thanh .* sau do|thuoc (?:loai|nhom) nao|thuoc loai nao)\b/.test(stem)) {
     return { level: 2, method: 'map' };
   }
-  if (/\b(vi sao|tai sao|giai thich|co che|dan den|hau qua|nguyen nhan|moi lien he|lien quan den)\b/.test(stem)) {
+  if (/\b(vi sao|tai sao|giai thich|co che|dan den|hau qua|nguyen nhan|moi lien he|lien quan den|nho (?:yeu to|qua trinh)|phu thuoc vao|duoc dieu hoa|uc che|hoat hoa)\b/.test(stem)) {
     return { level: 2, method: 'explain' };
+  }
+  if (/\b(ngoai tru|loai tru|chon cau sai|chon menh de sai|khong dung)\b/.test(stem)) {
+    return { level: 1, method: 'eliminate' };
   }
   return { level: 1, method: 'recall' };
 }

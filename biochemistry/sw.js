@@ -1,5 +1,5 @@
 const prefix = 'hsth:word-supplement:';
-const cacheName = prefix + '3';
+const cacheName = prefix + '4';
 const assets = [
   './', './index.html', './styles.css', './bank.js', './state.js', './domain.js',
   './learning.js', './ui.js', './install.js', './app.webmanifest', './icon-192.png', './icon-512.png'
