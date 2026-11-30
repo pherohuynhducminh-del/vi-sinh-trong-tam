@@ -1,4 +1,4 @@
-const prefix = 'hoa-sinh-2-rc7:';
+const prefix = 'hsth:word-supplement:';
 const cacheName = prefix + '3';
 const assets = [
   './', './index.html', './styles.css', './bank.js', './state.js', './domain.js',
@@ -7,12 +7,12 @@ const assets = [
 const appUrls = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets.map(path => new Request(new URL(path, self.registration.scope), { cache: "reload" })))));
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith(prefix) && key !== cacheName)
+    keys.filter(key => key.startsWith('hoa-sinh-2-rc7:') || (key.startsWith(prefix) && key !== cacheName))
       .map(key => caches.delete(key))
   )).then(() => self.clients.claim()));
 });

@@ -10,13 +10,19 @@ const LEARNING_ACTIONS = {
   nokey: 'Câu chưa có đáp án',
   custom: 'Theo bộ lọc'
 };
-const chapterFor = q => topicFor(q).split(' › ')[0];
+const chapterFor = q => q.lesson;
 const learningActive = () => LEARNING_MODES.includes(S.mode) && S.learningOpen && !!S.learning;
 const learningDraft = q => S.learning.drafts[q.id];
 const attempted = q => hasAnswer(S.answers[q.id]) || S.wrong.includes(q.id) || S.read.includes(q.id);
 
+const scopes = new Map([['all', QUESTIONS]]);
+for (const question of QUESTIONS) {
+  const scope = chapterFor(question);
+  if (!scopes.has(scope)) scopes.set(scope, []);
+  scopes.get(scope).push(question);
+}
 function scopeQuestions(scope = 'all') {
-  return QUESTIONS.filter(q => scope === 'all' || topicFor(q) === scope || chapterFor(q) === scope);
+  return scopes.get(scope) || [];
 }
 
 function matchesLearningAction(q, action) {
