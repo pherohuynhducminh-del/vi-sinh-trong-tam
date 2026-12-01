@@ -98,16 +98,6 @@ function choose(q, label) {
     if (learning && P.instant) finishLearningQuestion(q);
   }
   render();
-  if (learning && P.instant && !q.multi) keepFeedbackVisible();
-}
-
-function keepFeedbackVisible() {
-  const feedback = $('feedback');
-  const controls = $('checkBtn').parentElement;
-  if (!feedback.classList.contains('hidden') &&
-      feedback.getBoundingClientRect().bottom > controls.getBoundingClientRect().top) {
-    feedback.scrollIntoView({ block: 'nearest' });
-  }
 }
 
 function finishLearningQuestion(q) {
@@ -144,11 +134,10 @@ function scopeMetrics(questions) {
 }
 
 function scopeButtons(scope, questions) {
-  const actions = ['unanswered', 'wrong', 'marked', 'redo', 'done', 'nokey'];
-  return actions.map(action => {
+  return PROGRESS_ACTIONS.map(action => {
     const count = questions.filter(q => matchesLearningAction(q, action)).length;
     return learningButton(`${LEARNING_ACTIONS[action]} · ${count}`,
-      `data-learning-action="${action}" data-scope="${esc(scope)}"`, count === 0);
+      `data-learning-action="${action}" data-scope="${esc(scope)}" class="progress-option"`, count === 0);
   }).join('');
 }
 
@@ -163,10 +152,12 @@ function renderStudyCatalog() {
     `data-learning-action="${action}" data-scope="all"`, review && !S.wrong.length)];
   if (!review) {
     main.push(learningButton('Học ngẫu nhiên', 'data-learning-action="random" data-scope="all"'));
-    main.push(scopeButtons('all', QUESTIONS));
+    main.push(learningButton('Làm lại câu đã làm', 'data-learning-action="done" data-scope="all"', !QUESTIONS.some(attempted)));
   }
   if (S.learning) main.unshift(learningButton('Tiếp tục phiên đã lưu', 'data-learning-resume'));
   $('learningMain').innerHTML = main.join('');
+  $('learningProgressGroups').hidden = review;
+  $('wholeProgressGroups').innerHTML = review ? '' : scopeButtons('all', QUESTIONS);
   updateLearningFilterCounts();
   $('studyChapters').innerHTML = topicList().map(chapter => {
     const questions = scopeQuestions(chapter);
@@ -176,7 +167,7 @@ function renderStudyCatalog() {
       <h3>${esc(chapter)}</h3>${scopeMetrics(questions)}
       <div class="learning-actions">${learningButton(review ? 'Ôn sai chuyên đề' : 'Học chuyên đề',
         launch, blocked)}</div>
-      ${review ? '' : `<details><summary>Chọn theo tiến độ</summary><div class="learning-actions">${scopeButtons(chapter, questions)}</div></details>`}
+      ${review ? '' : `<div class="progress-options" role="group" aria-label="Học theo tiến độ · ${esc(chapter)}">${scopeButtons(chapter, questions)}</div>`}
     </article>`;
   }).join('');
 }
@@ -285,7 +276,7 @@ $('learningScope').innerHTML = '<option value="all">Toàn môn</option>' +
 $('examTopic').innerHTML = '<option value="all">Toàn bộ 13 chuyên đề</option>' +
   scopeOptions.map(scope => `<option value="${esc(scope)}">${esc(scope)}</option>`).join('');
 $('learningGroup').innerHTML = '<option value="all">Tất cả</option>' +
-  ['unanswered', 'wrong', 'marked', 'done', 'nokey'].map(action =>
+  [...PROGRESS_ACTIONS, 'done', 'nokey'].map(action =>
     `<option value="${action}">${LEARNING_ACTIONS[action]}</option>`).join('');
 $('learningLevel').innerHTML = '<option value="all">Tất cả cấp độ</option>' +
   Object.entries(STUDY_LEVELS).map(([key, value]) => `<option value="${key}">${key} · ${value}</option>`).join('');
@@ -342,7 +333,6 @@ $('checkBtn').onclick = () => {
   else if (session.revealed.includes(q.id)) session.revealed = session.revealed.filter(id => id !== q.id);
   else session.revealed.push(q.id);
   render();
-  keepFeedbackVisible();
 };
 $('markBtn').onclick = () => {
   S.marked = S.marked.includes(S.current) ? S.marked.filter(id => id !== S.current) : [...S.marked, S.current];
@@ -411,8 +401,8 @@ $('importProgress').onclick=()=>{if(!S.examActive)$('backupFile').click()};$('ba
 const jumpButton=$('mobileJump'),jumpSide=$('questionGrid').closest('.side');
 function syncMobileUI(){document.body.classList.toggle('exam-running',S.examActive);$('themeBtn').setAttribute('aria-pressed',String(P.theme==='dark'));$('focusBtn').setAttribute('aria-pressed',String(P.focus));document.querySelector('meta[name="theme-color"]').content=P.theme==='dark'?'#101725':'#f4f7fb';document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));}
 function closeJump(){jumpSide.classList.remove('jump-open');jumpButton.setAttribute('aria-expanded','false');}
-jumpButton.onclick=()=>{let open=jumpSide.classList.toggle('jump-open');jumpButton.setAttribute('aria-expanded',String(open));if(open)jumpSide.scrollIntoView({block:'start'});};
-$('questionGrid').addEventListener('click',e=>{if(e.target.closest('button')){closeJump();$('qTitle').scrollIntoView({block:'start'});}});
+jumpButton.onclick=()=>{let open=jumpSide.classList.toggle('jump-open');jumpButton.setAttribute('aria-expanded',String(open));if(open)jumpSide.scrollIntoView({block:'start',inline:'nearest'});};
+$('questionGrid').addEventListener('click',e=>{if(e.target.closest('button')){closeJump();if(!learningActive()) $('qTitle').scrollIntoView({block:'start',inline:'nearest'});}});
 const focusExplainBtn = $('focusExplainBtn');
 const explanationPanel = $('explanationPanel');
 let openExplanationId = null;

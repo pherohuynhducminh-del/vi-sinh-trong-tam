@@ -5,11 +5,13 @@ const LEARNING_ACTIONS = {
   unanswered: 'Chưa làm',
   redo: 'Học lại toàn bộ',
   done: 'Làm lại câu đã làm',
+  right: 'Đã trả lời đúng',
   wrong: 'Ôn câu sai',
   marked: 'Câu đánh dấu',
   nokey: 'Câu chưa có đáp án',
   custom: 'Theo bộ lọc'
 };
+const PROGRESS_ACTIONS = ['unanswered', 'wrong', 'right', 'marked'];
 const chapterFor = q => q.lesson;
 const learningActive = () => LEARNING_MODES.includes(S.mode) && S.learningOpen && !!S.learning;
 const learningDraft = q => S.learning.drafts[q.id];
@@ -30,6 +32,7 @@ function matchesLearningAction(q, action) {
     case 'unanswered': return !attempted(q);
     case 'done': return attempted(q);
     case 'wrong': return S.wrong.includes(q.id);
+    case 'right': return !S.wrong.includes(q.id) && scoreSaved(q) === true;
     case 'marked': return S.marked.includes(q.id);
     case 'nokey': return getKey(q) === null;
     default: return true;
