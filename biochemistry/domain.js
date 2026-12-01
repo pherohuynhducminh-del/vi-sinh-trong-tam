@@ -124,12 +124,13 @@ const duplicatesBySystemId = new Map();
 function duplicateGroup(q) {
   return duplicatesBySystemId.get(q.system_id) || [];
 }
+const questionIdentity = q => duplicateGroup(q)[0]?.system_id || q.system_id;
 function filterDuplicates(pool, mode) {
   if (mode === 'only') return pool.filter(q => duplicateGroup(q).length > 1);
   if (mode !== 'skip') return pool;
   const seen = new Set();
   return pool.filter(q => {
-    const identity = duplicateGroup(q)[0]?.system_id || q.system_id;
+    const identity = questionIdentity(q);
     if (seen.has(identity)) return false;
     seen.add(identity);
     return true;

@@ -137,7 +137,7 @@ function scopeMetrics(questions) {
 
 function scopeButtons(scope, questions) {
   return PROGRESS_ACTIONS.map(action => {
-    const count = questions.filter(q => matchesLearningAction(q, action)).length;
+    const count = progressQuestions(questions, action).length;
     return learningButton(`${LEARNING_ACTIONS[action]} · ${count}`,
       `data-learning-action="${action}" data-scope="${esc(scope)}" class="progress-option"`, count === 0);
   }).join('');
@@ -171,10 +171,11 @@ function renderStudyCatalog() {
   const action = review ? 'wrong' : 'all';
   const intro = review ? 'Ôn câu sai' : 'Học theo chuyên đề';
   $('learningTitle').textContent = intro;
-  $('studyTotal').textContent = review ? `${S.wrong.length} câu cần ôn` : `${learningProgress(QUESTIONS).done}/${QUESTIONS.length} đã làm`;
+  const totals = learningProgress(QUESTIONS);
+  $('studyTotal').textContent = review ? `${totals.wrong} câu cần ôn` : `${totals.done}/${totals.total} đã làm`;
   $('advancedLearning').hidden = review;
   const main = [learningButton(review ? 'Ôn sai toàn môn' : `Học toàn bộ ${filterDuplicates(QUESTIONS, 'skip').length} câu`,
-    `data-learning-action="${action}" data-scope="all"`, review && !S.wrong.length)];
+    `data-learning-action="${action}" data-scope="all"`, review && !totals.wrong)];
   if (!review) {
     main.push(quickStudyButtons('all', QUESTIONS));
     main.push(learningButton('Học ngẫu nhiên', 'data-learning-action="random" data-scope="all"'));
@@ -211,9 +212,7 @@ function renderLearningBar() {
 function startLearning(scope, action, ids) {
   $('learningNotice').textContent = '';
   if (!ids) {
-    const pool = scopeQuestions(scope).filter(q => matchesLearningAction(q, action));
-    const skipDuplicates = action === 'all' || action === 'random' || action.startsWith('quick-');
-    ids = filterDuplicates(pool, skipDuplicates ? 'skip' : 'all').map(q => q.id);
+    ids = progressQuestions(scopeQuestions(scope), action).map(q => q.id);
   }
   if (!ids.length) {
     $('learningNotice').textContent = 'Không có câu phù hợp với phạm vi này.';
@@ -241,7 +240,7 @@ function renderStats() {
   const summary = learningProgress(QUESTIONS);
   const graded = summary.right + summary.wrong;
   const accuracy = graded ? Math.round(100 * summary.right / graded) : 0;
-  const corrected = Object.values(S.wrongHistory).filter(item => item.corrected > 0).length;
+  const corrected = filterDuplicates(QUESTIONS.filter(q => S.wrongHistory[q.id]?.corrected > 0), 'skip').length;
   const mistakes = Object.values(S.wrongHistory).reduce((total, item) => total + item.wrong, 0);
   const history = S.examHistory.slice().reverse().map(h =>
     `<div class="history-row"><span>${new Date(h.at).toLocaleString('vi-VN')} · ${h.total} câu · ${h.answered} đã trả lời</span><b>${h.score}/${h.known} (${h.pct}%)</b></div>`
@@ -326,9 +325,13 @@ function getLearningFilter() {
   const level = $('learningLevel').value;
   const method = $('learningMethod').value;
   const duplicates = $('learningDuplicates').value;
-  const pool = scopeQuestions(scope).filter(q =>
-    matchesLearningAction(q, action) && matchesSearch(q, term) &&
-    typeMatches(q, type));
+  const scopePool = scopeQuestions(scope);
+  const groupedStatus = duplicates === 'skip' && PROGRESS_STATUS_ACTIONS.includes(action)
+    ? progressRepresentatives(scopePool) : null;
+  const pool = scopePool.filter(q =>
+    matchesLearningAction(q, action) &&
+    (!groupedStatus || matchesLearningAction(groupedStatus.get(questionIdentity(q)), action)) &&
+    matchesSearch(q, term) && typeMatches(q, type));
   return { scope, action, term, type, level, method, duplicates, pool };
 }
 const levelMatches = (q, level) => level === 'all' || studyProfileFor(q).level === Number(level);

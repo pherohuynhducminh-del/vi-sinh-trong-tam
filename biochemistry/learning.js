@@ -46,7 +46,27 @@ function matchesLearningAction(q, action) {
   }
 }
 
-function learningProgress(questions) {
+function progressRepresentatives(questions) {
+  const byIdentity = new Map();
+  const rank = q => S.wrong.includes(q.id) ? 3 : scoreSaved(q) === true ? 2 : attempted(q) ? 1 : 0;
+  for (const q of questions) {
+    const identity = questionIdentity(q);
+    const current = byIdentity.get(identity);
+    if (!current || rank(q) > rank(current)) byIdentity.set(identity, q);
+  }
+  return byIdentity;
+}
+
+const PROGRESS_STATUS_ACTIONS = ['unanswered', 'wrong', 'right', 'done'];
+function progressQuestions(questions, action) {
+  if (!PROGRESS_STATUS_ACTIONS.includes(action)) {
+    return filterDuplicates(questions.filter(q => matchesLearningAction(q, action)), 'skip');
+  }
+  return [...progressRepresentatives(questions).values()].filter(q => matchesLearningAction(q, action));
+}
+
+function learningProgress(pool) {
+  const questions = [...progressRepresentatives(pool).values()];
   const total = questions.length;
   const done = questions.filter(attempted).length;
   const wrong = questions.filter(q => S.wrong.includes(q.id)).length;
