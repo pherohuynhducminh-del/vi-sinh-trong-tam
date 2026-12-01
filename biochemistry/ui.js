@@ -13,11 +13,9 @@ function showResult(q) {
 function renderExplanation(q) {
   const panel = $('explanationPanel');
   const { level, method } = studyProfileFor(q);
-  const peers = duplicateGroup(q).filter(row => row.id !== q.id);
   panel.innerHTML = `<div class="explain-title">Nguồn câu hỏi</div>
     <p>${esc(q.source)} · Câu ${q.source_id} · ${esc(q.system_id)}</p>
     <p>Gợi ý ôn: Cấp ${level} · ${esc(STUDY_LEVELS[level])} · ${esc(STUDY_METHODS[method])}</p>
-     ${peers.length ? `<p>Trùng hoàn toàn với: ${peers.map(row => esc(row.system_id)).join(', ')}</p>` : ''}
     <p>Đáp án được đánh dấu trong Word: ${esc(getKey(q))}</p>`;
   panel.classList.remove('hidden');
 }
@@ -145,7 +143,7 @@ function scopeButtons(scope, questions) {
 
 function quickStudyButtons(scope, questions) {
   return ['quick-binary', 'quick-statements'].map(action => {
-    const count = filterDuplicates(questions.filter(q => matchesLearningAction(q, action)), 'skip').length;
+    const count = progressQuestions(questions, action).length;
     return learningButton(`${LEARNING_ACTIONS[action]} · ${count}`,
       `data-learning-action="${action}" data-scope="${esc(scope)}"`, count === 0);
   }).join('');
@@ -174,7 +172,7 @@ function renderStudyCatalog() {
   const totals = learningProgress(QUESTIONS);
   $('studyTotal').textContent = review ? `${totals.wrong} câu cần ôn` : `${totals.done}/${totals.total} đã làm`;
   $('advancedLearning').hidden = review;
-  const main = [learningButton(review ? 'Ôn sai toàn môn' : `Học toàn bộ ${filterDuplicates(QUESTIONS, 'skip').length} câu`,
+  const main = [learningButton(review ? 'Ôn sai toàn môn' : `Học toàn bộ ${QUESTIONS.length} câu`,
     `data-learning-action="${action}" data-scope="all"`, review && !totals.wrong)];
   if (!review) {
     main.push(quickStudyButtons('all', QUESTIONS));
@@ -240,7 +238,7 @@ function renderStats() {
   const summary = learningProgress(QUESTIONS);
   const graded = summary.right + summary.wrong;
   const accuracy = graded ? Math.round(100 * summary.right / graded) : 0;
-  const corrected = filterDuplicates(QUESTIONS.filter(q => S.wrongHistory[q.id]?.corrected > 0), 'skip').length;
+  const corrected = QUESTIONS.filter(q => S.wrongHistory[q.id]?.corrected > 0).length;
   const mistakes = Object.values(S.wrongHistory).reduce((total, item) => total + item.wrong, 0);
   const history = S.examHistory.slice().reverse().map(h =>
     `<div class="history-row"><span>${new Date(h.at).toLocaleString('vi-VN')} · ${h.total} câu · ${h.answered} đã trả lời</span><b>${h.score}/${h.known} (${h.pct}%)</b></div>`
@@ -257,7 +255,7 @@ function renderStats() {
     <h3>Lịch sử thi thử</h3>${history || '<p class="muted">Chưa có lượt thi nào được lưu trên thiết bị này.</p>'}`;
 }
 function renderExamLive(){const n=S.examIds.length,answered=S.examIds.filter(id=>hasAnswer(S.examAnswers[id])).length,flagged=S.examIds.filter(id=>S.marked.includes(id)).length;$('examAnswered').textContent=answered;$('examUnanswered').textContent=n-answered;$('examFlagged').textContent=flagged;$('examTotal').textContent=n;const jump=(kind)=>{const ids=S.examIds.filter(id=>kind==='unanswered'?!hasAnswer(S.examAnswers[id]):S.marked.includes(id));if(!ids.length){alert(kind==='unanswered'?'Không còn câu chưa trả lời.':'Chưa có câu nào được đánh dấu.');return}const start=ids.findIndex(id=>id>S.current),target=ids[start<0?0:start];go(target)};$('examNextUnanswered').onclick=()=>jump('unanswered');$('examNextFlagged').onclick=()=>jump('flagged')}
-function renderExamResult(){const ids=S.examIds||[],known=ids.map(qBy).filter(q=>q&&getKey(q)!=null),right=known.filter(q=>scoreQExam(q)===true),wrong=known.filter(q=>hasAnswer(S.examAnswers[q.id])&&scoreQExam(q)===false),unanswered=ids.map(qBy).filter(q=>q&&!hasAnswer(S.examAnswers[q.id])),noKey=ids.map(qBy).filter(q=>q&&getKey(q)==null),pct=known.length?Math.round(right.length/known.length*100):0;let html=`<div class="eyebrow">KẾT QUẢ THI THỬ</div><h2>Hoàn thành bài thi</h2><div class="result-score">${right.length}/${known.length} · ${pct}%</div><div class="muted">Điểm tính trên các câu có key trong tài liệu. ${noKey.length?`${noKey.length} câu chưa có key được loại khỏi mẫu số.`:''}</div><div class="exam-result-grid"><div>Đúng<b>${right.length}</b></div><div>Sai<b>${wrong.length}</b></div><div>Chưa trả lời<b>${unanswered.length}</b></div><div>Chưa có key<b>${noKey.length}</b></div></div><h3>Kết quả theo chủ đề</h3>`;const topics=[...new Set(known.map(q=>topicFor(q)))];for(const t of topics){const qs=known.filter(q=>topicFor(q)===t),r=qs.filter(q=>scoreQExam(q)===true).length;html+=`<div class="topic-result"><span>${esc(t)}</span><b>${r}/${qs.length} · ${Math.round(r/qs.length*100)}%</b></div>`}html+='<details open><summary>Xem lại câu sai ('+wrong.length+')</summary>';if(!wrong.length)html+='<p class="muted">Không có câu sai có key trong lượt thi này.</p>';for(const q of wrong){const ans=S.examAnswers[q.id],key=getKey(q),e=M1_BANK[q.id - 1].original;html+=`<div class="result-q"><b>Câu ${q.id}</b><div>${esc(q.question)}</div><small>Bạn chọn: ${Array.isArray(ans)?ans.join(', '):(ans||'Chưa trả lời')} · Đáp án theo Nguồn: ${Array.isArray(key)?key.join(', '):key}</small></div>`}html+='</details><details><summary>Câu chưa trả lời ('+unanswered.length+')</summary>';for(const q of unanswered){const key=getKey(q);html+=`<div class="result-q"><b>Câu ${q.id}</b><div>${esc(q.question)}</div><small>${key==null?'PDF chưa có key':'Đáp án theo Nguồn: '+(Array.isArray(key)?key.join(', '):key)}</small></div>`}html+='</details><details><summary>Câu chưa có key ('+noKey.length+')</summary>';for(const q of noKey)html+=`<div class="result-q"><b>Câu ${q.id}</b><div>${esc(q.question)}</div><small>Không chấm điểm vì tài liệu chưa cung cấp key.</small></div>`;html+='</details><div class="controls"><button id="examRetry">Thi lại cấu hình này</button><button id="examBack">Quay lại luyện tập</button></div>';$('examResult').innerHTML=html;$('examRetry').onclick=()=>{S.examDone=false;startExam()};$('examBack').onclick=()=>{S.examDone=false;S.mode='practice';S.session=[];render()}}
+function renderExamResult(){const ids=S.examIds||[],known=ids.map(qBy).filter(q=>q&&getKey(q)!=null),right=known.filter(q=>scoreQExam(q)===true),wrong=known.filter(q=>hasAnswer(S.examAnswers[q.id])&&scoreQExam(q)===false),unanswered=ids.map(qBy).filter(q=>q&&!hasAnswer(S.examAnswers[q.id])),noKey=ids.map(qBy).filter(q=>q&&getKey(q)==null),pct=known.length?Math.round(right.length/known.length*100):0;let html=`<div class="eyebrow">KẾT QUẢ THI THỬ</div><h2>Hoàn thành bài thi</h2><div class="result-score">${right.length}/${known.length} · ${pct}%</div><div class="muted">Điểm tính trên các câu có key trong tài liệu. ${noKey.length?`${noKey.length} câu chưa có key được loại khỏi mẫu số.`:''}</div><div class="exam-result-grid"><div>Đúng<b>${right.length}</b></div><div>Sai<b>${wrong.length}</b></div><div>Chưa trả lời<b>${unanswered.length}</b></div><div>Chưa có key<b>${noKey.length}</b></div></div><h3>Kết quả theo chủ đề</h3>`;const topics=[...new Set(known.map(q=>topicFor(q)))];for(const t of topics){const qs=known.filter(q=>topicFor(q)===t),r=qs.filter(q=>scoreQExam(q)===true).length;html+=`<div class="topic-result"><span>${esc(t)}</span><b>${r}/${qs.length} · ${Math.round(r/qs.length*100)}%</b></div>`}html+='<details open><summary>Xem lại câu sai ('+wrong.length+')</summary>';if(!wrong.length)html+='<p class="muted">Không có câu sai có key trong lượt thi này.</p>';for(const q of wrong){const ans=S.examAnswers[q.id],key=getKey(q);html+=`<div class="result-q"><b>Câu ${q.id}</b><div>${esc(q.question)}</div><small>Bạn chọn: ${Array.isArray(ans)?ans.join(', '):(ans||'Chưa trả lời')} · Đáp án theo Nguồn: ${Array.isArray(key)?key.join(', '):key}</small></div>`}html+='</details><details><summary>Câu chưa trả lời ('+unanswered.length+')</summary>';for(const q of unanswered){const key=getKey(q);html+=`<div class="result-q"><b>Câu ${q.id}</b><div>${esc(q.question)}</div><small>${key==null?'PDF chưa có key':'Đáp án theo Nguồn: '+(Array.isArray(key)?key.join(', '):key)}</small></div>`}html+='</details><details><summary>Câu chưa có key ('+noKey.length+')</summary>';for(const q of noKey)html+=`<div class="result-q"><b>Câu ${q.id}</b><div>${esc(q.question)}</div><small>Không chấm điểm vì tài liệu chưa cung cấp key.</small></div>`;html+='</details><div class="controls"><button id="examRetry">Thi lại cấu hình này</button><button id="examBack">Quay lại luyện tập</button></div>';$('examResult').innerHTML=html;$('examRetry').onclick=()=>{S.examDone=false;startExam()};$('examBack').onclick=()=>{S.examDone=false;S.mode='practice';S.session=[];render()}}
 function startExam(){if(S.examActive){alert('Bài thi hiện tại vẫn đang diễn ra. Hãy nộp bài trước khi bắt đầu lượt thi mới.');return}let num=$('examCount').value,topic=$('examTopic')?.value||'all',keyOnly=$('examKeyOnly')?.checked,ids=scopeQuestions(topic).filter(q=>!keyOnly||getKey(q)!=null).map(q=>q.id);if(!ids.length){alert('Không có câu hỏi theo chủ đề đã chọn.');return}for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}if(num!=='all')ids.splice(+num);S.examIds=ids;S.examAnswers={};S.examActive=true;S.examDone=false;S.mode='exam';S.learningOpen=false;S.current=ids[0];S.submitted=false;S.examDeadline=Date.now()+Number($('duration').value)*60000;resumeClock();save();render()}
 function updateClock(){let mins=String(Math.floor(Math.max(0,examRemaining)/60)).padStart(2,'0'),secs=String(Math.max(0,examRemaining)%60).padStart(2,'0');$('timer').textContent=mins+':'+secs}
 function submitExam(timeout=false){if(!S.examActive)return;clearInterval(timer);S.examActive=false;S.examDeadline=null;S.examDone=true;let count = 0, known = 0;
@@ -324,39 +322,33 @@ function getLearningFilter() {
   const type = $('learningType').value;
   const level = $('learningLevel').value;
   const method = $('learningMethod').value;
-  const duplicates = $('learningDuplicates').value;
-  const scopePool = scopeQuestions(scope);
-  const groupedStatus = duplicates === 'skip' && PROGRESS_STATUS_ACTIONS.includes(action)
-    ? progressRepresentatives(scopePool) : null;
-  const pool = scopePool.filter(q =>
-    matchesLearningAction(q, action) &&
-    (!groupedStatus || matchesLearningAction(groupedStatus.get(questionIdentity(q)), action)) &&
-    matchesSearch(q, term) && typeMatches(q, type));
-  return { scope, action, term, type, level, method, duplicates, pool };
+  const pool = scopeQuestions(scope).filter(q =>
+    matchesLearningAction(q, action) && matchesSearch(q, term) && typeMatches(q, type));
+  return { scope, action, term, type, level, method, pool };
 }
 const levelMatches = (q, level) => level === 'all' || studyProfileFor(q).level === Number(level);
 const methodMatches = (q, method) => method === 'all' || studyProfileFor(q).method === method;
 function updateLearningFilterCounts() {
-  const { pool, level, method, duplicates } = getLearningFilter();
+  const { pool, level, method } = getLearningFilter();
   const byLevel = pool.filter(q => methodMatches(q, method));
   const byMethod = pool.filter(q => levelMatches(q, level));
   for (const option of $('learningLevel').options) {
     const label = option.value === 'all' ? 'Tất cả cấp độ' : option.value + ' · ' + STUDY_LEVELS[option.value];
-    option.textContent = label + ' (' + filterDuplicates(byLevel.filter(q => levelMatches(q, option.value)), duplicates).length + ')';
+    option.textContent = label + ' (' + byLevel.filter(q => levelMatches(q, option.value)).length + ')';
   }
   for (const option of $('learningMethod').options) {
     const label = option.value === 'all' ? 'Tất cả cách ôn' : STUDY_METHODS[option.value];
-    option.textContent = label + ' (' + filterDuplicates(byMethod.filter(q => methodMatches(q, option.value)), duplicates).length + ')';
+    option.textContent = label + ' (' + byMethod.filter(q => methodMatches(q, option.value)).length + ')';
   }
-  $('learningMatchCount').textContent = filterDuplicates(byLevel.filter(q => levelMatches(q, level)), duplicates).length + ' câu phù hợp';
+  $('learningMatchCount').textContent = byLevel.filter(q => levelMatches(q, level)).length + ' câu phù hợp';
 }
 $('learningFilter').addEventListener('input', updateLearningFilterCounts);
 $('learningFilter').addEventListener('change', updateLearningFilterCounts);
 $('learningFilter').onsubmit = event => {
   event.preventDefault();
-  const { scope, action, term, type, level, method, duplicates, pool } = getLearningFilter();
-  const ids = filterDuplicates(pool.filter(q => levelMatches(q, level) && methodMatches(q, method)), duplicates).map(q => q.id);
-  const hasCustomFilter = term || [type, level, method, duplicates].some(value => value !== 'all');
+  const { scope, action, term, type, level, method, pool } = getLearningFilter();
+  const ids = pool.filter(q => levelMatches(q, level) && methodMatches(q, method)).map(q => q.id);
+  const hasCustomFilter = term || [type, level, method].some(value => value !== 'all');
   startLearning(scope, action === 'all' && hasCustomFilter ? 'custom' : action, ids);
 };
 $('prevBtn').onclick = () => move(-1);
@@ -400,10 +392,11 @@ document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'
 $('exportProgress').onclick=()=>{let payload={schema:2,bank:BANK_ID,exportedAt:new Date().toISOString(),answers:S.answers,marked:S.marked,wrong:S.wrong,reviewAnswers:S.reviewAnswers||{},examHistory:S.examHistory||[],current:S.current,wrongHistory:S.wrongHistory,read:S.read,learning:S.learning,preferences:P};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Hoa_Sinh_Thuc_Hanh_Bo_Sung_backup.json';a.click();URL.revokeObjectURL(url)};
 function validateBackup(data){
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
-if(!obj(data)||!obj(data.answers)||!obj(data.preferences)||data.bank!==BANK_ID||(data.schema!=null&&![1,2].includes(data.schema)))throw Error('format');
+if(!obj(data)||!obj(data.answers)||!obj(data.preferences)||![BANK_ID,ORIGINAL_BANK_ID].includes(data.bank)||(data.schema!=null&&![1,2].includes(data.schema)))throw Error('format');
+if (data.bank === ORIGINAL_BANK_ID) data = migrateRetiredQuestions(data);
 const answers=x=>{if(!obj(x))throw Error('answers');let out={};for(const [id,a] of Object.entries(x)){let q=qBy(id);if(!q||String(q.id)!==id)throw Error('id');let labels=q.options.map(o=>o.label);if(q.multi){if(!Array.isArray(a)||!a.every(v=>labels.includes(v))||new Set(a).size!==a.length)throw Error('multi');out[id]=a.slice()}else{if(!labels.includes(a))throw Error('label');out[id]=a}}return out};
 const ids=x=>{if(!Array.isArray(x)||!x.every(v=>Number.isInteger(v)&&qBy(v)))throw Error('ids');return [...new Set(x)]};
-let history=data.examHistory??[];if(!Array.isArray(history)||!history.every(h=>obj(h)&&typeof h.at==='string'&&Number.isFinite(Date.parse(h.at))&&['total','known','answered','score','pct'].every(k=>Number.isInteger(h[k])&&h[k]>=0)&&h.total<=QUESTIONS.length&&h.known<=h.total&&h.answered<=h.total&&h.score<=h.known&&h.pct<=100))throw Error('history');
+let history=data.examHistory??[];if(!Array.isArray(history)||!history.every(h=>obj(h)&&typeof h.at==='string'&&Number.isFinite(Date.parse(h.at))&&['total','known','answered','score','pct'].every(k=>Number.isInteger(h[k])&&h[k]>=0)&&h.total<=QUESTIONS.length+Object.keys(RETIRED_QUESTIONS).length&&h.known<=h.total&&h.answered<=h.total&&h.score<=h.known&&h.pct<=100))throw Error('history');
 let prefs={...P};for(const k of ['reveal','instant','highlight','focus'])if(typeof data.preferences[k]==='boolean')prefs[k]=data.preferences[k];if(['light','dark'].includes(data.preferences.theme))prefs.theme=data.preferences.theme;
 const wrongHistory = {};
 for (const [id, item] of Object.entries(data.wrongHistory ?? {})) {
@@ -469,6 +462,7 @@ render = function () {
   syncMobileUI();
   syncFocusExplanation();
 };
+if (S.bankRevision !== BANK_ID) S = migrateRetiredQuestions(S);
 migrateLearning(loadedState);
 render();
 if (S.examActive) resumeClock();

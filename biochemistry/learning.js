@@ -20,12 +20,8 @@ const learningDraft = q => S.learning.drafts[q.id];
 const attempted = q => hasAnswer(S.answers[q.id]) || S.wrong.includes(q.id) || S.read.includes(q.id);
 
 const scopes = new Map([['all', QUESTIONS]]);
-for (const question of QUESTIONS) {
-  const scope = chapterFor(question);
-  if (!scopes.has(scope)) scopes.set(scope, []);
-  scopes.get(scope).push(question);
-}
-for (const groups of studySections.values()) {
+for (const [lesson, groups] of studySections) {
+  scopes.set(lesson, [...new Set(groups.flatMap(group => group.questions))].sort((a, b) => a.id - b.id));
   for (const group of groups) scopes.set(group.scope, group.questions);
 }
 function scopeQuestions(scope = 'all') {
@@ -46,27 +42,11 @@ function matchesLearningAction(q, action) {
   }
 }
 
-function progressRepresentatives(questions) {
-  const byIdentity = new Map();
-  const rank = q => S.wrong.includes(q.id) ? 3 : scoreSaved(q) === true ? 2 : attempted(q) ? 1 : 0;
-  for (const q of questions) {
-    const identity = questionIdentity(q);
-    const current = byIdentity.get(identity);
-    if (!current || rank(q) > rank(current)) byIdentity.set(identity, q);
-  }
-  return byIdentity;
-}
-
-const PROGRESS_STATUS_ACTIONS = ['unanswered', 'wrong', 'right', 'done'];
 function progressQuestions(questions, action) {
-  if (!PROGRESS_STATUS_ACTIONS.includes(action)) {
-    return filterDuplicates(questions.filter(q => matchesLearningAction(q, action)), 'skip');
-  }
-  return [...progressRepresentatives(questions).values()].filter(q => matchesLearningAction(q, action));
+  return questions.filter(q => matchesLearningAction(q, action));
 }
 
-function learningProgress(pool) {
-  const questions = [...progressRepresentatives(pool).values()];
+function learningProgress(questions) {
   const total = questions.length;
   const done = questions.filter(attempted).length;
   const wrong = questions.filter(q => S.wrong.includes(q.id)).length;
