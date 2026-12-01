@@ -173,7 +173,7 @@ function renderStudyCatalog() {
   $('learningTitle').textContent = intro;
   $('studyTotal').textContent = review ? `${S.wrong.length} câu cần ôn` : `${learningProgress(QUESTIONS).done}/${QUESTIONS.length} đã làm`;
   $('advancedLearning').hidden = review;
-  const main = [learningButton(review ? 'Ôn sai toàn môn' : `Học toàn bộ ${QUESTIONS.length} câu`,
+  const main = [learningButton(review ? 'Ôn sai toàn môn' : `Học toàn bộ ${filterDuplicates(QUESTIONS, 'skip').length} câu`,
     `data-learning-action="${action}" data-scope="all"`, review && !S.wrong.length)];
   if (!review) {
     main.push(quickStudyButtons('all', QUESTIONS));
@@ -212,7 +212,8 @@ function startLearning(scope, action, ids) {
   $('learningNotice').textContent = '';
   if (!ids) {
     const pool = scopeQuestions(scope).filter(q => matchesLearningAction(q, action));
-    ids = filterDuplicates(pool, action.startsWith('quick-') ? 'skip' : 'all').map(q => q.id);
+    const skipDuplicates = action === 'all' || action === 'random' || action.startsWith('quick-');
+    ids = filterDuplicates(pool, skipDuplicates ? 'skip' : 'all').map(q => q.id);
   }
   if (!ids.length) {
     $('learningNotice').textContent = 'Không có câu phù hợp với phạm vi này.';

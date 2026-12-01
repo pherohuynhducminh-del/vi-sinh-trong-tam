@@ -70,22 +70,68 @@ function questionForm(q) {
 const questionForms = new Map(QUESTIONS.map(q => [q.id, questionForm(q)]));
 const typeMatches = (q, type) => type === 'all' || questionForms.get(q.id) === type;
 
-const comparableText = value => value.normalize('NFC').replace(/\s+/g, ' ').trim();
-const duplicateGroups = new Map();
-const duplicateSignature = q => JSON.stringify([
-  comparableText(q.question), q.options.map(o => [o.label, comparableText(o.text)]), getKey(q)
-]);
+// Reviewed pairs and one triplet from Doi_chieu_cau_trung_Hoa_Sinh_Thuc_Hanh.csv.
+const reviewedDuplicateIds = [
+  ["BS-01-001", "BS-01-020"],
+  ["BS-01-055", "BS-10-052"],
+  ["BS-02-034", "BS-02-086"],
+  ["BS-02-037", "BS-02-089"],
+  ["BS-02-041", "BS-06-096"],
+  ["BS-02-063", "BS-07-153"],
+  ["BS-02-069", "BS-11-062"],
+  ["BS-02-081", "BS-02-104"],
+  ["BS-03-009", "BS-03-035"],
+  ["BS-03-017", "BS-03-040"],
+  ["BS-03-020", "BS-03-094"],
+  ["BS-03-088", "BS-03-091"],
+  ["BS-04-020", "BS-04-033"],
+  ["BS-04-029", "BS-04-055"],
+  ["BS-04-051", "BS-04-058"],
+  ["BS-04-063", "BS-04-109"],
+  ["BS-04-108", "BS-04-125"],
+  ["BS-04-130", "BS-12-065"],
+  ["BS-05-001", "BS-05-095"],
+  ["BS-06-001", "BS-06-021"],
+  ["BS-06-011", "BS-06-035"],
+  ["BS-06-012", "BS-06-022"],
+  ["BS-06-018", "BS-06-046"],
+  ["BS-06-037", "BS-11-018"],
+  ["BS-06-056", "BS-12-004"],
+  ["BS-06-077", "BS-06-108"],
+  ["BS-07-011", "BS-07-043"],
+  ["BS-07-017", "BS-07-093"],
+  ["BS-07-022", "BS-07-096"],
+  ["BS-07-047", "BS-07-050"],
+  ["BS-07-059", "BS-07-140"],
+  ["BS-07-074", "BS-07-098"],
+  ["BS-07-078", "BS-07-079"],
+  ["BS-07-105", "BS-07-133"],
+  ["BS-08-013", "BS-08-093"],
+  ["BS-08-040", "BS-08-128"],
+  ["BS-09-016", "BS-12-036"],
+  ["BS-09-017", "BS-12-044"],
+  ["BS-09-029", "BS-12-090"],
+  ["BS-09-032", "BS-11-007"],
+  ["BS-09-035", "BS-11-036"],
+  ["BS-11-012", "BS-11-037"],
+  ["BS-12-094", "BS-12-121"],
+  ["BS-13-006", "BS-13-036"],
+  ["BS-13-007", "BS-13-017", "BS-13-019"],
+  ["BS-13-010", "BS-13-011"],
+  ["BS-13-026", "BS-13-056"],
+];
+const duplicatesBySystemId = new Map();
 function duplicateGroup(q) {
-  return duplicateGroups.get(duplicateSignature(q)) || [];
+  return duplicatesBySystemId.get(q.system_id) || [];
 }
 function filterDuplicates(pool, mode) {
   if (mode === 'only') return pool.filter(q => duplicateGroup(q).length > 1);
   if (mode !== 'skip') return pool;
   const seen = new Set();
   return pool.filter(q => {
-    const signature = duplicateSignature(q);
-    if (seen.has(signature)) return false;
-    seen.add(signature);
+    const identity = duplicateGroup(q)[0]?.system_id || q.system_id;
+    if (seen.has(identity)) return false;
+    seen.add(identity);
     return true;
   });
 }
@@ -157,9 +203,9 @@ topicList().forEach((lesson, index) => {
     return groups.has(scope) ? [{ scope, name, questions: groups.get(scope) }] : [];
   }));
 });
-for (const q of QUESTIONS) {
-  if (getKey(q) === null) continue;
-  const signature = duplicateSignature(q);
-  if (!duplicateGroups.has(signature)) duplicateGroups.set(signature, []);
-  duplicateGroups.get(signature).push(q);
+const questionsBySystemId = new Map(QUESTIONS.map(q => [q.system_id, q]));
+for (const ids of reviewedDuplicateIds) {
+  const questions = ids.map(id => questionsBySystemId.get(id));
+  if (questions.some(q => !q)) throw new Error('Mã câu trùng không có trong ngân hàng');
+  for (const id of ids) duplicatesBySystemId.set(id, questions);
 }
