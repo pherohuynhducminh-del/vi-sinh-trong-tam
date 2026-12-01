@@ -13,9 +13,11 @@ function showResult(q) {
 function renderExplanation(q) {
   const panel = $('explanationPanel');
   const { level, method } = studyProfileFor(q);
+  const peers = duplicateGroup(q).filter(row => row.id !== q.id);
   panel.innerHTML = `<div class="explain-title">Nguồn câu hỏi</div>
     <p>${esc(q.source)} · Câu ${q.source_id} · ${esc(q.system_id)}</p>
     <p>Gợi ý ôn: Cấp ${level} · ${esc(STUDY_LEVELS[level])} · ${esc(STUDY_METHODS[method])}</p>
+     ${peers.length ? `<p>Trùng hoàn toàn với: ${peers.map(row => esc(row.system_id)).join(', ')}</p>` : ''}
     <p>Đáp án được đánh dấu trong Word: ${esc(getKey(q))}</p>`;
   panel.classList.remove('hidden');
 }
@@ -141,6 +143,29 @@ function scopeButtons(scope, questions) {
   }).join('');
 }
 
+function quickStudyButtons(scope, questions) {
+  return ['quick-binary', 'quick-statements'].map(action => {
+    const count = filterDuplicates(questions.filter(q => matchesLearningAction(q, action)), 'skip').length;
+    return learningButton(`${LEARNING_ACTIONS[action]} · ${count}`,
+      `data-learning-action="${action}" data-scope="${esc(scope)}"`, count === 0);
+  }).join('');
+}
+
+function chapterSections(chapter, review) {
+  return sectionsFor(chapter).map(({ scope, name, questions }) => {
+    const action = review ? 'wrong' : 'all';
+    const params = `data-learning-action="${action}" data-scope="${esc(scope)}"`;
+    return `<div class="study-section"><h4>${esc(name)}</h4>
+      ${scopeMetrics(questions)}
+      <div class="learning-actions">
+       ${learningButton(review ? 'Ôn sai mục này' : 'Học mục này', params, review && !questions.some(q => S.wrong.includes(q.id)))}
+       ${review ? '' : quickStudyButtons(scope, questions)}
+      </div>
+      ${review ? '' : `<div class="progress-options" role="group" aria-label="Tiến độ · ${esc(name)}">${scopeButtons(scope, questions)}</div>`}
+    </div>`;
+  }).join('');
+}
+
 function renderStudyCatalog() {
   const review = S.mode === 'review';
   const action = review ? 'wrong' : 'all';
@@ -151,6 +176,7 @@ function renderStudyCatalog() {
   const main = [learningButton(review ? 'Ôn sai toàn môn' : `Học toàn bộ ${QUESTIONS.length} câu`,
     `data-learning-action="${action}" data-scope="all"`, review && !S.wrong.length)];
   if (!review) {
+    main.push(quickStudyButtons('all', QUESTIONS));
     main.push(learningButton('Học ngẫu nhiên', 'data-learning-action="random" data-scope="all"'));
     main.push(learningButton('Làm lại câu đã làm', 'data-learning-action="done" data-scope="all"', !QUESTIONS.some(attempted)));
   }
@@ -167,14 +193,16 @@ function renderStudyCatalog() {
       <h3>${esc(chapter)}</h3>${scopeMetrics(questions)}
       <div class="learning-actions">${learningButton(review ? 'Ôn sai chuyên đề' : 'Học chuyên đề',
         launch, blocked)}</div>
+      ${review ? '' : `<div class="learning-actions quick-actions" role="group" aria-label="Ôn nhanh · ${esc(chapter)}">${quickStudyButtons(chapter, questions)}</div>`}
       ${review ? '' : `<div class="progress-options" role="group" aria-label="Học theo tiến độ · ${esc(chapter)}">${scopeButtons(chapter, questions)}</div>`}
+      <details class="chapter-sections"><summary>Các mục kiến thức</summary>${chapterSections(chapter, review)}</details>
     </article>`;
   }).join('');
 }
 
 function renderLearningBar() {
   const { scope, action, ids, checked, current } = S.learning;
-  $('learningLabel').textContent = scope === 'all' ? LEARNING_ACTIONS[action] + ' · Toàn môn' : scope;
+  $('learningLabel').textContent = scope === 'all' ? LEARNING_ACTIONS[action] + ' · Toàn môn' : (action.startsWith('quick-') ? LEARNING_ACTIONS[action] + ' · ' : '') + scope;
   $('learningPosition').textContent = `${ids.indexOf(current) + 1}/${ids.length} · ${checked.length} đã làm`;
   $('learningProgress').max = ids.length;
   $('learningProgress').value = checked.length;
@@ -182,7 +210,10 @@ function renderLearningBar() {
 
 function startLearning(scope, action, ids) {
   $('learningNotice').textContent = '';
-  if (!ids) ids = scopeQuestions(scope).filter(q => matchesLearningAction(q, action)).map(q => q.id);
+  if (!ids) {
+    const pool = scopeQuestions(scope).filter(q => matchesLearningAction(q, action));
+    ids = filterDuplicates(pool, action.startsWith('quick-') ? 'skip' : 'all').map(q => q.id);
+  }
   if (!ids.length) {
     $('learningNotice').textContent = 'Không có câu phù hợp với phạm vi này.';
     return;
@@ -272,7 +303,11 @@ $('studyBackBtn').onclick = () => {
 };
 const scopeOptions = topicList();
 $('learningScope').innerHTML = '<option value="all">Toàn môn</option>' +
-  scopeOptions.map(scope => `<option value="${esc(scope)}">${esc(scope)}</option>`).join('');
+  scopeOptions.map(lesson => `<optgroup label="${esc(lesson)}">
+    <option value="${esc(lesson)}">Toàn chuyên đề</option>
+    ${sectionsFor(lesson).map(({ scope, name }) =>
+      `<option value="${esc(scope)}">${esc(name)}</option>`).join('')}
+  </optgroup>`).join('');
 $('examTopic').innerHTML = '<option value="all">Toàn bộ 13 chuyên đề</option>' +
   scopeOptions.map(scope => `<option value="${esc(scope)}">${esc(scope)}</option>`).join('');
 $('learningGroup').innerHTML = '<option value="all">Tất cả</option>' +
@@ -289,34 +324,35 @@ function getLearningFilter() {
   const type = $('learningType').value;
   const level = $('learningLevel').value;
   const method = $('learningMethod').value;
+  const duplicates = $('learningDuplicates').value;
   const pool = scopeQuestions(scope).filter(q =>
     matchesLearningAction(q, action) && matchesSearch(q, term) &&
-    (type === 'all' || q.options.length === Number(type)));
-  return { scope, action, term, type, level, method, pool };
+    typeMatches(q, type));
+  return { scope, action, term, type, level, method, duplicates, pool };
 }
 const levelMatches = (q, level) => level === 'all' || studyProfileFor(q).level === Number(level);
 const methodMatches = (q, method) => method === 'all' || studyProfileFor(q).method === method;
 function updateLearningFilterCounts() {
-  const { pool, level, method } = getLearningFilter();
+  const { pool, level, method, duplicates } = getLearningFilter();
   const byLevel = pool.filter(q => methodMatches(q, method));
   const byMethod = pool.filter(q => levelMatches(q, level));
   for (const option of $('learningLevel').options) {
     const label = option.value === 'all' ? 'Tất cả cấp độ' : option.value + ' · ' + STUDY_LEVELS[option.value];
-    option.textContent = label + ' (' + byLevel.filter(q => levelMatches(q, option.value)).length + ')';
+    option.textContent = label + ' (' + filterDuplicates(byLevel.filter(q => levelMatches(q, option.value)), duplicates).length + ')';
   }
   for (const option of $('learningMethod').options) {
     const label = option.value === 'all' ? 'Tất cả cách ôn' : STUDY_METHODS[option.value];
-    option.textContent = label + ' (' + byMethod.filter(q => methodMatches(q, option.value)).length + ')';
+    option.textContent = label + ' (' + filterDuplicates(byMethod.filter(q => methodMatches(q, option.value)), duplicates).length + ')';
   }
-  $('learningMatchCount').textContent = byLevel.filter(q => levelMatches(q, level)).length + ' câu phù hợp';
+  $('learningMatchCount').textContent = filterDuplicates(byLevel.filter(q => levelMatches(q, level)), duplicates).length + ' câu phù hợp';
 }
 $('learningFilter').addEventListener('input', updateLearningFilterCounts);
 $('learningFilter').addEventListener('change', updateLearningFilterCounts);
 $('learningFilter').onsubmit = event => {
   event.preventDefault();
-  const { scope, action, term, type, level, method, pool } = getLearningFilter();
-  const ids = pool.filter(q => levelMatches(q, level) && methodMatches(q, method)).map(q => q.id);
-  const hasCustomFilter = term || [type, level, method].some(value => value !== 'all');
+  const { scope, action, term, type, level, method, duplicates, pool } = getLearningFilter();
+  const ids = filterDuplicates(pool.filter(q => levelMatches(q, level) && methodMatches(q, method)), duplicates).map(q => q.id);
+  const hasCustomFilter = term || [type, level, method, duplicates].some(value => value !== 'all');
   startLearning(scope, action === 'all' && hasCustomFilter ? 'custom' : action, ids);
 };
 $('prevBtn').onclick = () => move(-1);

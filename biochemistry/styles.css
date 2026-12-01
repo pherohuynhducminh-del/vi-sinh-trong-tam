@@ -149,3 +149,7 @@ body.focus #quizArea .controls button { overflow-wrap: anywhere; }
 }
 .source-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 #answerList .reviewitem { content-visibility: auto; contain-intrinsic-size: auto 250px; }
+.study-section { border-top: 1px solid var(--line); padding: 10px 0; }
+.study-section h4 { margin: 0 0 6px; }
+.study-section progress { margin-bottom: 8px; }
+.quick-actions button:not(:disabled) { color: var(--accent); background: var(--accent-soft); }

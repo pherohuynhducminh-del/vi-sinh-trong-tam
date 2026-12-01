@@ -9,7 +9,9 @@ const LEARNING_ACTIONS = {
   wrong: 'Ôn câu sai',
   marked: 'Câu đánh dấu',
   nokey: 'Câu chưa có đáp án',
-  custom: 'Theo bộ lọc'
+  custom: 'Theo bộ lọc',
+  'quick-binary': 'Ôn nhanh Đúng/Sai',
+  'quick-statements': 'Ôn nhanh Mệnh đề'
 };
 const PROGRESS_ACTIONS = ['unanswered', 'wrong', 'right', 'marked'];
 const chapterFor = q => q.lesson;
@@ -23,12 +25,17 @@ for (const question of QUESTIONS) {
   if (!scopes.has(scope)) scopes.set(scope, []);
   scopes.get(scope).push(question);
 }
+for (const groups of studySections.values()) {
+  for (const group of groups) scopes.set(group.scope, group.questions);
+}
 function scopeQuestions(scope = 'all') {
   return scopes.get(scope) || [];
 }
 
 function matchesLearningAction(q, action) {
   switch (action) {
+    case 'quick-binary': return typeMatches(q, 'binary');
+    case 'quick-statements': return typeMatches(q, 'statements');
     case 'unanswered': return !attempted(q);
     case 'done': return attempted(q);
     case 'wrong': return S.wrong.includes(q.id);

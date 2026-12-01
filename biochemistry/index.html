@@ -33,13 +33,17 @@
    <form id="learningFilter" class="settings">
      <label>Chuyên đề <select id="learningScope"></select></label>
      <label>Tiến độ <select id="learningGroup"></select></label>
-     <label>Dạng câu <select id="learningType"><option value="all">Tất cả</option><option value="2">Đúng / sai</option><option value="4">Bốn phương án</option></select></label><label>Tìm nội dung hoặc số câu <input id="learningSearch" type="search"></label>
+     <label>Dạng câu <select id="learningType"><option value="all">Tất cả</option><option value="binary">Đúng/Sai</option><option value="statements">Mệnh đề</option><option value="four">Bốn phương án khác</option></select></label><label>Tìm nội dung hoặc số câu <input id="learningSearch" type="search"></label>
      <label>Cấp độ tư duy <select id="learningLevel"></select></label>
      <label>Cách ôn <select id="learningMethod"></select></label>
+     <label>Câu trùng <select id="learningDuplicates">
+       <option value="all">Giữ mọi câu</option><option value="skip">Bỏ qua bản lặp</option>
+       <option value="only">Chỉ câu thuộc nhóm trùng</option>
+     </select></label>
      <button type="submit">Học theo bộ lọc</button>
      <output id="learningMatchCount" aria-live="polite"></output>
    </form>
-   <p class="muted">Cấp độ và cách ôn được gợi ý từ cách đặt câu hỏi. Câu thiếu dấu hiệu rõ được xếp tạm vào cấp Nhớ.</p>
+   <p class="muted">Câu trùng phải khớp thân câu, phương án theo đúng thứ tự và đáp án. Ôn nhanh tự bỏ qua bản lặp trong phiên. Cấp độ và cách ôn được gợi ý từ cách đặt câu hỏi. Câu thiếu dấu hiệu rõ được xếp tạm vào cấp Nhớ.</p>
  </details>
  <div id="studyChapters" class="study-chapters"></div>
 </section>
