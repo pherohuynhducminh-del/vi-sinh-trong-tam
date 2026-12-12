@@ -42,6 +42,14 @@ function render() {
   for (const [mode, id] of Object.entries({ flashcards: 'flashArea', answers: 'answerArea', stats: 'statsArea', settings: 'settingsArea' })) {
     $(id).classList.toggle('hidden', S.mode !== mode);
   }
+  document.body.classList.toggle('dashboard', S.mode === 'home');
+  $('homeArea').classList.toggle('hidden', S.mode !== 'home');
+  $('knowledgeArea').classList.toggle('hidden', !Boolean(KNOWLEDGE_TITLES[S.mode]));
+  if (S.mode === 'home') {
+    $('resumeHome').hidden = !S.learning;
+    $('homeProgress').textContent = `${learningProgress(QUESTIONS).done}/${QUESTIONS.length} câu đã học`;
+  }
+  if (Boolean(KNOWLEDGE_TITLES[S.mode])) renderKnowledge();
   $('studyCatalog').classList.toggle('hidden', !catalog);
   $('learningBar').classList.toggle('hidden', !learning);
   $('quizArea').classList.toggle('hidden', !(learning || (exam && S.examActive)));
@@ -120,8 +128,29 @@ function move(delta) {
   const index = ids.indexOf(S.current);
   if (ids[index + delta] != null) go(ids[index + delta]);
 }
-function renderFlashcard(){let ids=activeIds().filter(id=>getKey(qBy(id))!=null),q=qBy(S.current);if(!ids.length){$('flashCount').textContent='0 thẻ';$('flashFront').textContent='Không có câu phù hợp với bộ lọc này.';$('flashBack').classList.add('hidden');$('flashFlip').disabled=true;$('flashPrev').disabled=true;$('flashNext').disabled=true;return}if(!ids.includes(S.current)){S.current=ids[0];q=qBy(S.current)}let idx=ids.indexOf(S.current),k=getKey(q),keys=Array.isArray(k)?k:[k];$('flashCount').textContent=`Thẻ ${idx+1}/${ids.length} · Câu ${q.id}`;$('flashEyebrow').textContent=S.flashFace==='back'?'MẶT SAU':'MẶT TRƯỚC';$('flashFront').innerHTML=`<b>Câu ${q.id}.</b><br>${markText(q.question)}`;$('flashBack').innerHTML=`<div class="keyline" style="font-size:1.1rem;margin-bottom:8px">Đáp án: ${keys.join(', ')}</div>${q.options.map(o=>`<div class="answerrow ${keys.includes(o.label)?'correctline':''}"><b>${o.label}.</b> ${markText(o.text)} ${keys.includes(o.label)?'✓':''}</div>`).join('')}`;$('flashBack').classList.toggle('hidden',S.flashFace!=='back');$('flashFlip').textContent=S.flashFace==='back'?'Xem mặt trước':'Lật thẻ · xem đáp án';$('flashFlip').disabled=false;$('flashPrev').disabled=idx===0;$('flashNext').disabled=idx===ids.length-1}
-function renderAnswers(){let term=foldSearch($('answerSearch').value),arr=QUESTIONS.filter(q=>matchesSearch(q,term)||(!/^(?:cau\s*)?\d+$/.test(term)&&foldSearch((getKey(q)||[]).toString()).includes(term)));$('answerCount').textContent=`${arr.length} câu · ${Object.keys(KEYS).length} câu chấm được · ${QUESTIONS.length-Object.keys(KEYS).length} không chấm tự động`;$('answerList').innerHTML='';const fragment=document.createDocumentFragment();arr.forEach(q=>{let d=document.createElement('article');d.className='reviewitem';let k=getKey(q),keys=Array.isArray(k)?k:[k];d.innerHTML=`<strong>Câu ${q.id}.</strong><p>${markText(q.question)}</p>${q.options.map(o=>`<div class="answerrow ${k!=null&&keys.includes(o.label)?'correctline':''}">${o.label}. ${markText(o.text)} ${k!=null&&keys.includes(o.label)?'✓':''}</div>`).join('')}<div class="keyline">Đáp án theo nguồn: ${esc(q.sourceAnswer || 'Chưa ghi trong tài liệu')}${k == null ? ' · Không chấm tự động' : ' · ' + esc(k)}</div>`;fragment.appendChild(d)});$('answerList').appendChild(fragment)}
+function flashIds(filter) {
+  return scopeQuestions('all').filter(q => q.sourceAnswer && (
+    filter === 'all' || (filter === 'wrong' && S.wrong.includes(q.id)) ||
+    (filter === 'marked' && S.marked.includes(q.id)) || (filter === 'unseen' && !attempted(q))
+  )).map(q => q.id);
+}
+function renderFlashcard() {
+  const ids = activeIds();
+  if (!ids.includes(S.current)) S.current = ids[0];
+  const q = qBy(S.current);
+  const index = ids.indexOf(S.current);
+  const faceUp = q && S.flashFace === 'back';
+  $('flashCount').textContent = q ? `Thẻ ${index + 1}/${ids.length} · Câu ${q.id}` : '0 thẻ';
+  $('flashEyebrow').textContent = faceUp ? 'MẶT SAU' : 'MẶT TRƯỚC';
+  $('flashFront').textContent = q?.question || 'Không có câu phù hợp với bộ lọc này.';
+  $('flashBack').innerHTML = q ? `<div class="keyline">${markText(q.sourceAnswer)}</div>` : '';
+  $('flashBack').classList.toggle('hidden', !faceUp);
+  $('flashFlip').textContent = faceUp ? 'Xem mặt trước' : 'Lật thẻ · xem đáp án';
+  $('flashFlip').disabled = !q;
+  $('flashPrev').disabled = index <= 0;
+  $('flashNext').disabled = !q || index === ids.length - 1;
+}
+function renderAnswers(){let term=foldSearch($('answerSearch').value),arr=QUESTIONS.filter(q=>matchesSearch(q,term)||(!/^(?:cau\s*)?\d+$/.test(term)&&foldSearch((getKey(q)||[]).toString()).includes(term)));$('answerCount').textContent=`${arr.length} câu · ${Object.keys(KEYS).length} câu chấm được · ${QUESTIONS.length-Object.keys(KEYS).length} không chấm tự động`;$('answerList').innerHTML='';const fragment=document.createDocumentFragment();arr.forEach(q=>{let d=document.createElement('article');d.className='reviewitem';let k=getKey(q),keys=Array.isArray(k)?k:[k];d.innerHTML=`<strong>Câu ${q.id}.</strong><p>${markText(q.question)}</p>${q.options.map(o=>`<div class="answerrow ${k!=null&&keys.includes(o.label)?'correctline':''}">${o.label}. ${markText(o.text)} ${k!=null&&keys.includes(o.label)?'✓':''}</div>`).join('')}<div class="keyline">Đáp án theo nguồn: ${esc(q.sourceAnswer || 'Chưa ghi trong tài liệu')}${k == null ? ' · Không chấm tự động' : ' · ' + esc(k)}</div>${q.notes.length ? `<details><summary>Ghi chú nguồn</summary>${q.notes.map(note => `<p>${esc(note)}</p>`).join('')}</details>` : ''}`;fragment.appendChild(d)});$('answerList').appendChild(fragment)}
 const learningButton = (text, data, disabled = false) =>
   `<button type="button" ${data}${disabled ? ' disabled' : ''}>${esc(text)}</button>`;
 
@@ -130,7 +159,7 @@ function scopeMetrics(questions) {
   const { total, done, right, wrong, unanswered, noKey } = stats;
   return `<span class="scope-metrics">
     <span>${total} câu</span><span>${done} đã làm</span><span>${right} đúng</span>
-    <span>${wrong} sai</span><span>${unanswered} chưa làm</span><span>${noKey} chưa có đáp án</span>
+    <span>${wrong} sai</span><span>${unanswered} chưa làm</span><span>${noKey} tự đối chiếu</span>
   </span><progress value="${done}" max="${total || 1}" aria-label="Tiến độ ${done}/${total}"></progress>`;
 }
 
@@ -168,7 +197,7 @@ function chapterSections(chapter, review) {
 function renderStudyCatalog() {
   const review = S.mode === 'review';
   const action = review ? 'wrong' : 'all';
-  const intro = review ? 'Ôn câu sai' : 'Học theo nguồn câu hỏi';
+  const intro = review ? 'Ôn câu sai' : 'Học theo chủ đề';
   $('learningTitle').textContent = intro;
   const totals = learningProgress(QUESTIONS);
   $('studyTotal').textContent = review ? `${totals.wrong} câu cần ôn` : `${totals.done}/${totals.total} đã làm`;
@@ -191,13 +220,13 @@ function renderStudyCatalog() {
     const blocked = review && !questions.some(q => S.wrong.includes(q.id));
     return `<article class="study-chapter" data-chapter="${esc(chapter)}">
       <h3>${esc(chapter)}</h3>${scopeMetrics(questions)}
-      <div class="learning-actions">${learningButton(review ? 'Ôn sai phần này' : 'Học phần này',
+      <div class="learning-actions">${learningButton(review ? 'Ôn sai chủ đề này' : 'Học chủ đề này',
         launch, blocked)}</div>
 
       ${review ? '' : `<div class="progress-options" role="group" aria-label="Học theo tiến độ · ${esc(chapter)}">${scopeButtons(chapter, questions)}</div>`}
 
     </article>`;
-  }).join('');
+  }).join('') + (review ? '' : `<p class="muted">Câu 44 dẫn về vị trí trong đề mà không ghi lại nội dung. ${sourceButtons(44)}</p>`);
 }
 
 function renderLearningBar() {
@@ -269,29 +298,39 @@ for (const id of S.examIds) {
 S.examHistory=S.examHistory||[];S.examHistory.push({at:new Date().toISOString(),total:S.examIds.length,known,answered:S.examIds.filter(id=>hasAnswer(S.examAnswers[id])).length,score:count,pct:known?Math.round(count/known*100):0});S.submitted=true;save();render();$('examResult').scrollIntoView({behavior:'smooth',block:'start'})}
 function resumeClock(){clearInterval(timer);if(!S.examActive)return;if(!Number.isFinite(S.examDeadline))S.examDeadline=Date.now()+Number($('duration').value)*60000;const tick=()=>{examRemaining=Math.max(0,Math.ceil((S.examDeadline-Date.now())/1000));updateClock();if(!examRemaining)submitExam(true)};timer=setInterval(tick,1000);tick();}
 document.addEventListener('visibilitychange',()=>{if(S.examActive)resumeClock()});
-document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => {
+function navigate(mode, { keepSearch = false } = {}) {
   if (S.examActive) {
-    if (!confirm('Bạn đang làm bài thi. Chuyển mục sẽ nộp bài hiện tại. Tiếp tục?')) return;
+    if (!confirm('Bạn đang làm bài thi. Chuyển mục sẽ nộp bài hiện tại. Tiếp tục?')) return false;
     submitExam();
   }
   clearInterval(timer);
-  S.mode = button.dataset.mode;
+  S.mode = mode;
+  if (mode === 'answers' && !keepSearch) $('answerSearch').value = '';
   S.learningOpen = false;
   $('learningNotice').textContent = '';
   closeJump();
   if (S.mode === 'flashcards') {
-    S.session = QUESTIONS.filter(q => getKey(q) != null).map(q => q.id);
+    S.session = flashIds('all');
     S.current = S.session[0];
     S.flashFace = 'front';
     $('flashFilter').value = 'all';
   }
   render();
   window.scrollTo(0, 0);
-});
+  return true;
+}
+document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => navigate(button.dataset.mode));
+$('practiceAll').onclick = () => {
+  if (!navigate('study')) return;
+  startLearning('all', 'all');
+};
+$('resumeHome').onclick = resumeLearning;
+$('knowledgeArea').onclick = handleKnowledgeClick;
 
 $('studyCatalog').onclick = event => {
   const button = event.target.closest('button');
-  if (button?.hasAttribute('data-learning-resume')) resumeLearning();
+  if (button?.dataset.sourceQuestion) handleKnowledgeClick(event);
+  else if (button?.hasAttribute('data-learning-resume')) resumeLearning();
   else if (button?.dataset.learningAction) startLearning(button.dataset.scope, button.dataset.learningAction);
 };
 $('studyBackBtn').onclick = () => {
@@ -302,11 +341,10 @@ $('studyBackBtn').onclick = () => {
 };
 const scopeOptions = topicList();
 $('learningScope').innerHTML = '<option value="all">Toàn môn</option>' +
-  scopeOptions.map(lesson => `<optgroup label="${esc(lesson)}">
-    <option value="${esc(lesson)}">Toàn chuyên đề</option>
-    ${sectionsFor(lesson).map(({ scope, name }) =>
-      `<option value="${esc(scope)}">${esc(name)}</option>`).join('')}
-  </optgroup>`).join('');
+  [scopeOptions, [...studySections.keys()]].map((scopes, index) =>
+    `<optgroup label="${index ? 'Nguồn' : 'Chủ đề'}">${scopes.map(scope =>
+      `<option value="${esc(scope)}">${esc(scope)}</option>`).join('')}</optgroup>`
+  ).join('');
 $('examTopic').innerHTML = '<option value="all">Toàn bộ bộ câu hỏi</option>' +
   scopeOptions.map(scope => `<option value="${esc(scope)}">${esc(scope)}</option>`).join('');
 $('learningGroup').innerHTML = '<option value="all">Tất cả</option>' +
@@ -388,7 +426,27 @@ $('examAction').onclick = () => {
   if (!S.examActive) startExam();
   else if (confirm(`Nộp bài thi? Đã trả lời ${S.examIds.filter(id => hasAnswer(S.examAnswers[id])).length}/${S.examIds.length} câu.`)) submitExam();
 };
-$('flashFilter').onchange=()=>{let v=$('flashFilter').value,ids=QUESTIONS.filter(q=>getKey(q)!=null&& (v==='all'||(v==='wrong'&&S.wrong.includes(q.id))||(v==='marked'&&S.marked.includes(q.id))||(v==='unseen'&&S.answers[q.id]==null))).map(q=>q.id);S.session=ids;S.current=ids[0]||1;S.flashFace='front';save();render()};$('flashFlip').onclick=()=>{S.flashFace=S.flashFace==='back'?'front':'back';renderFlashcard();save()};$('flashPrev').onclick=()=>{let ids=activeIds().filter(id=>getKey(qBy(id))!=null),i=ids.indexOf(S.current);if(i>0){S.current=ids[i-1];S.flashFace='front';renderFlashcard();save()}};$('flashNext').onclick=()=>{let ids=activeIds().filter(id=>getKey(qBy(id))!=null),i=ids.indexOf(S.current);if(i>=0&&i<ids.length-1){S.current=ids[i+1];S.flashFace='front';renderFlashcard();save()}};
+$('flashFilter').onchange = () => {
+  S.session = flashIds($('flashFilter').value);
+  S.current = S.session[0];
+  S.flashFace = 'front';
+  render();
+};
+$('flashFlip').onclick = () => {
+  S.flashFace = S.flashFace === 'back' ? 'front' : 'back';
+  renderFlashcard();
+  save();
+};
+function moveFlashcard(step) {
+  const next = activeIds()[activeIds().indexOf(S.current) + step];
+  if (!next) return;
+  S.current = next;
+  S.flashFace = 'front';
+  renderFlashcard();
+  save();
+}
+$('flashPrev').onclick = () => moveFlashcard(-1);
+$('flashNext').onclick = () => moveFlashcard(1);
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName)||!(learningActive() || (S.mode === 'exam' && S.examActive)))return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1);let q=currentQ(),letter=e.key.toUpperCase();if(q.options.some(o=>o.label===letter))choose(q,letter)});
 
 $('exportProgress').onclick=()=>{let payload={schema:2,bank:BANK_ID,exportedAt:new Date().toISOString(),answers:S.answers,marked:S.marked,wrong:S.wrong,reviewAnswers:S.reviewAnswers||{},examHistory:S.examHistory||[],current:S.current,wrongHistory:S.wrongHistory,read:S.read,learning:S.learning,preferences:P};let blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='TCQLYT_backup.json';a.click();URL.revokeObjectURL(url)};
@@ -466,5 +524,8 @@ render = function () {
 };
 
 migrateLearning(loadedState);
+if (!S.examActive && !learningActive() && !loadedState?.dashboardVersion) S.mode = 'home';
+if (S.mode === 'flashcards') S.session = flashIds('all');
+S.dashboardVersion = 1;
 render();
 if (S.examActive) resumeClock();

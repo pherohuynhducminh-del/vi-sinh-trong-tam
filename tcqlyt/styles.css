@@ -153,3 +153,29 @@ body.focus #quizArea .controls button { overflow-wrap: anywhere; }
 .study-section h4 { margin: 0 0 6px; }
 .study-section progress { margin-bottom: 8px; }
 .quick-actions button:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
+
+/* The dashboard keeps the eight study destinations visible on touch screens. */
+.dashboard header { position: relative; }
+.dashboard header .nav, .dashboard .brand { display: none; }
+.dashboard .head { justify-content: flex-end; max-width: 760px; }
+.brand { padding-inline: 0; border: 0; background: transparent; text-align: left; }
+.home-panel, #knowledgeArea { max-width: 760px; margin-inline: auto; padding: clamp(15px, 4vw, 28px); }
+.home-panel h1 { font-size: clamp(1.4rem, 5vw, 2rem); line-height: 1.2; margin: 0 0 10px; }
+.home-meta { color: var(--muted); margin: 0 0 20px; font-size: .92rem; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 2vw, 14px); }
+.home-grid button { min-width: 0; min-height: 112px; display: grid; align-content: start; gap: 4px; text-align: left; padding: clamp(10px, 2vw, 16px); background: var(--surface); }
+.home-grid button strong { font-size: clamp(.98rem, 3.6vw, 1.2rem); line-height: 1.25; }
+.home-grid button > span:last-child { font-size: .84rem; line-height: 1.4; color: var(--muted); }
+.tile-icon { font-size: 1.35rem; color: var(--accent); line-height: 1.25; }
+.home-session { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+#knowledgeArea h2 { margin-top: 0; }
+.knowledge-item { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.knowledge-item summary { cursor: pointer; padding: 9px 0; font-weight: 650; }
+.knowledge-item h3 { margin: 0 0 8px; }
+.knowledge-answer, .knowledge-item dt { font-weight: 700; }
+.knowledge-item dd { margin: 0 0 12px; }
+.knowledge-item dl { margin-bottom: 0; }
+.source-links { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.source-link { font-size: .88rem; color: var(--accent); padding: 5px 8px; }
+.statement-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.statement-choices button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); }

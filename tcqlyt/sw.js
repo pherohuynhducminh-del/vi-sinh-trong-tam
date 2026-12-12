@@ -1,13 +1,14 @@
 const prefix = 'tcqlyt:126:';
-const cacheName = prefix + '1';
+const cacheName = prefix + '2';
 const assets = [
   './', './index.html', './styles.css', './bank.js', './state.js', './domain.js',
-  './learning.js', './ui.js', './install.js', './app.webmanifest', './icon-192.png', './icon-512.png'
+  './topics.js', './knowledge.js', './learning.js', './ui.js', './install.js', './app.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const appUrls = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets.map(path => new Request(new URL(path, self.registration.scope), { cache: "reload" })))));
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets.map(path => new Request(new URL(path, self.registration.scope), { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

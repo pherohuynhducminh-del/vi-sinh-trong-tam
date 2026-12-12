@@ -4,7 +4,8 @@ const QUESTIONS = M1_BANK.map(({ id, system_id, source, source_id, original }) =
   sourceAnswer: original.sourceAnswer, notes: original.notes, multi: false
 }));
 const KEYS = Object.fromEntries(M1_BANK.filter(row => row.original.key).map(row => [row.id, row.original.key]));
-const topicFor = q => q.lesson;
+const SOURCE_REFERENCE = 'Tra cứu đề gốc';
+const topicFor = q => TOPIC_BY_ID.get(q.id) || SOURCE_REFERENCE;
 function foldSearch(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').trim()}
 const STUDY_LEVELS = { 1: 'Nhớ', 2: 'Hiểu và phân biệt', 3: 'Vận dụng' };
 const STUDY_METHODS = {
@@ -68,7 +69,7 @@ function sectionsFor(lesson) { return studySections.get(lesson) || []; }
 const searchCache=new Map();
 function searchText(q){if(!searchCache.has(q.id))searchCache.set(q.id,foldSearch(`Câu ${q.id} ${q.system_id} ${q.lesson} ${q.question} ${q.options.map(o=>o.text).join(' ')}`));return searchCache.get(q.id)}
 function matchesSearch(q,t){return !t||(/^(?:cau\s*)?\d+$/.test(t)?q.id===Number(t.replace(/^cau\s*/,'')):searchText(q).includes(t))}
-function topicList(){return [...new Set(QUESTIONS.map(topicFor))]}
+function topicList(){return TOPICS.map(([title]) => title)}
 
 const questionIndex=new Map(QUESTIONS.map(q=>[q.id,q]));
 function activeIds() {
@@ -95,6 +96,6 @@ function scoreQExam(q) { return scoreAnswer(q, S.examAnswers[q.id]); }
 let timer=null,examRemaining=0;
 const qBy=id=>questionIndex.get(Number(id)),getKey=q=>KEYS[q.id]??null;
 
-for (const lesson of topicList()) {
+for (const lesson of new Set(QUESTIONS.map(q => q.lesson))) {
   studySections.set(lesson, []);
 }

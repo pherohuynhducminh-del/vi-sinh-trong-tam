@@ -14,12 +14,14 @@ const LEARNING_ACTIONS = {
   'quick-statements': 'Ôn nhanh Mệnh đề'
 };
 const PROGRESS_ACTIONS = ['unanswered', 'wrong', 'right', 'marked'];
-const chapterFor = q => q.lesson;
 const learningActive = () => LEARNING_MODES.includes(S.mode) && S.learningOpen && !!S.learning;
 const learningDraft = q => S.learning.drafts[q.id];
 const attempted = q => hasAnswer(S.answers[q.id]) || S.wrong.includes(q.id) || S.read.includes(q.id);
 
-const scopes = new Map([['all', QUESTIONS]]);
+const scopes = new Map([['all', [...QUESTIONS].sort((a, b) => a.id - b.id)]]);
+for (const topic of [...topicList(), SOURCE_REFERENCE]) {
+  scopes.set(topic, QUESTIONS.filter(q => topicFor(q) === topic).sort((a, b) => a.id - b.id));
+}
 for (const [lesson, groups] of studySections) {
   scopes.set(lesson, QUESTIONS.filter(q => q.lesson === lesson));
   for (const group of groups) scopes.set(group.scope, group.questions);
