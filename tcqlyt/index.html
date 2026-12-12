@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+
+<html lang="vi"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/><meta content="#2859dc" name="theme-color"/><title>TỔ CHỨC VÀ QUẢN LÝ Y TẾ · Ngân hàng Word</title>
+<link rel="stylesheet" href="./styles.css"/>
+<link rel="manifest" href="./app.webmanifest"/>
+<link rel="apple-touch-icon" href="./icon-192.png"/></head><body><header><div class="head"><div class="brand">🧪 TỔ CHỨC VÀ QUẢN LÝ Y TẾ <span class="tag">126 câu ôn tập</span></div><div><button id="themeBtn">🌙 Tối</button> <button id="focusBtn">⛶ Tập trung</button></div></div><nav class="nav"><button class="active" data-mode="study">📖 Học</button><button data-mode="flashcards">🗂 Thẻ ghi nhớ</button><button data-mode="exam">⏱ Thi thử</button><button data-mode="review">🔁 Ôn câu sai</button><button data-mode="answers">📚 Xem đáp án</button><button data-mode="stats">📊 Thống kê</button><button data-mode="settings">⚙ Cài đặt</button></nav></header>
+<main class="main"><section id="settingsArea" class="card hidden">
+  <h2>Cài đặt</h2>
+  <div class="settings"><label><input id="revealToggle" type="checkbox"/> Hiện đáp án đúng</label><label><input checked="" id="instantToggle" type="checkbox"/> Chấm ngay (câu đơn)</label><label><input checked="" id="highlightToggle" type="checkbox"/> Highlight từ khóa</label></div>
+  <details><summary>Sao lưu và quản lý tiến độ</summary>
+    <div class="learning-actions"><button id="exportProgress">Xuất sao lưu</button><button id="importProgress">Khôi phục</button><button id="resetBtn">Xóa tiến độ học</button></div>
+    <input type="file" id="backupFile" accept=".json,application/json" hidden>
+  </details>
+</section>
+<section class="prefs hidden" id="prefs" aria-label="Thi thử">
+  <div id="examSetup" class="settings">
+    <label>Số câu <select id="examCount"><option value="all">Tất cả câu</option><option value="10">Đề 10 câu</option><option value="20">Đề 20 câu</option><option value="30">Đề 30 câu</option><option value="50">Đề 50 câu</option><option value="100">Đề 100 câu</option></select></label><label>Nguồn câu hỏi <select id="examTopic" title="Nguồn câu hỏi đề thi"></select></label>
+    <label>Thời gian <select id="duration" title="Thời gian làm bài"><option value="15">15 phút</option><option value="20">20 phút</option><option selected="" value="30">30 phút</option><option value="45">45 phút</option><option value="60">60 phút</option><option value="90">90 phút</option><option value="120">120 phút</option></select></label><p class="muted">Thi thử chỉ dùng câu chấm được.</p>
+  </div>
+  <span class="tag" id="timer" role="timer" role="timer" aria-live="off" title="Thời gian còn lại">--:--</span><button class="primary" id="examAction">Bắt đầu thi</button>
+</section>
+<div class="exam-live" id="examLive"><div class="live-stat">Đã trả lời<b id="examAnswered">0</b></div><div class="live-stat">Chưa trả lời<b id="examUnanswered">0</b></div><div class="live-stat">Đánh dấu xem lại<b id="examFlagged">0</b></div><div class="live-stat">Tổng số câu<b id="examTotal">0</b></div><div class="exam-nav"><button id="examNextUnanswered">↓ Câu chưa làm tiếp theo</button><button id="examNextFlagged">★ Câu đánh dấu tiếp theo</button></div></div><section class="exam-result hidden" id="examResult"></section>
+<section class="card hidden" id="studyCatalog">
+ <div class="study-head"><div><div class="eyebrow">LỘ TRÌNH HỌC TẬP</div><h2 id="learningTitle">Học theo bài &amp; nhóm câu</h2></div><div class="study-total" id="studyTotal"></div></div>
+ <div id="learningNotice" role="status"></div>
+ <div id="learningMain" class="learning-actions"></div>
+ <section id="learningProgressGroups" class="progress-groups" aria-labelledby="progressGroupsTitle">
+   <h3 id="progressGroupsTitle">Học theo tiến độ</h3>
+   <div id="wholeProgressGroups" class="progress-options"></div>
+ </section>
+ <details id="advancedLearning">
+   <summary>Bộ lọc nâng cao</summary>
+   <form id="learningFilter" class="settings">
+     <label>Nguồn câu hỏi <select id="learningScope"></select></label>
+     <label>Tiến độ <select id="learningGroup"></select></label>
+     <label>Dạng câu <select id="learningType"><option value="all">Tất cả</option><option value="binary">Đúng/Sai</option><option value="statements">Mệnh đề</option><option value="four">Bốn phương án khác</option></select></label><label>Tìm nội dung hoặc số câu <input id="learningSearch" type="search"></label>
+     <label>Cấp độ tư duy <select id="learningLevel"></select></label>
+     <label>Cách ôn <select id="learningMethod"></select></label>
+     <button type="submit">Học theo bộ lọc</button>
+     <output id="learningMatchCount" aria-live="polite"></output>
+   </form>
+   <p class="muted">Cấp độ và cách ôn được gợi ý từ cách đặt câu hỏi. Câu thiếu dấu hiệu rõ được xếp tạm vào cấp Nhớ.</p>
+ </details>
+ <div id="studyChapters" class="study-chapters"></div>
+</section>
+<section id="learningBar" class="study-crumb hidden">
+  <button id="studyBackBtn">← Danh mục</button>
+  <div><strong id="learningLabel"></strong><div id="learningPosition" class="muted"></div></div>
+  <progress id="learningProgress" value="0" max="126" aria-label="Tiến độ phiên học"></progress>
+</section>
+<section class="layout hidden" id="quizArea"><div class="card"><div class="qmeta"><span id="qTitle">Câu 1</span><button id="mobileJump" aria-controls="questionGrid" aria-expanded="false">☷ Chọn câu</button><button id="markBtn">☆ Đánh dấu</button></div><div class="question" id="question"></div><div class="opts" id="options"></div><div class="feedback hidden" id="feedback" role="status" aria-live="polite"></div><button id="focusExplainBtn" type="button" hidden aria-expanded="false" aria-controls="explanationPanel">Xem nguồn</button><div class="reviewitem hidden" id="explanationPanel" aria-live="polite" style="margin-top:12px"></div><div class="controls"><button id="prevBtn">← Trước</button><button class="primary" id="checkBtn">Kiểm tra</button><button id="nextBtn">Tiếp →</button></div></div><aside class="card side"><b>Điều hướng câu</b><p class="muted" id="gridCaption">126 câu</p><div class="grid" id="questionGrid"></div></aside></section>
+<section class="card hidden" id="flashArea"><div class="qmeta"><h2>Thẻ ghi nhớ</h2><span id="flashCount" class="muted"></span></div><div class="toolbar" style="margin-top:12px"><label for="flashFilter">Bộ thẻ:</label><select id="flashFilter"><option value="all">Tất cả câu có đáp án</option><option value="wrong">Câu từng sai</option><option value="marked">Câu đã đánh dấu</option><option value="unseen">Câu chưa làm</option></select></div><article class="reviewitem" id="flashCard" style="min-height:230px;display:flex;flex-direction:column;justify-content:center;gap:12px"><div class="eyebrow" id="flashEyebrow">MẶT TRƯỚC</div><div id="flashFront" class="question" style="margin:0"></div><div id="flashBack" class="hidden"></div><div><button class="primary" id="flashFlip">Lật thẻ · xem đáp án</button></div></article><div class="controls"><button id="flashPrev">← Trước</button><button id="flashNext">Tiếp →</button></div><p class="hint">Thẻ chỉ hiển thị câu hỏi và đáp án có trong bộ khóa. Không tự tạo lời giải cho những câu chưa có giải thích trong tài liệu.</p></section>
+<section class="card hidden" id="answerArea"><div class="qmeta"><h2>Đáp án &amp; nội dung 126 câu</h2><span class="muted" id="answerCount"></span></div><input id="answerSearch" placeholder="Tìm trong câu, đáp án…" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:10px 0"/><div class="list" id="answerList"></div></section><section class="card hidden" id="statsArea"><div class="qmeta"><h2>Thống kê học tập</h2><span class="muted">Tiến độ trên thiết bị này</span></div><div id="statsContent"></div></section></main>
+<script src="./bank.js"></script>
+<script src="./state.js"></script>
+<script src="./domain.js"></script>
+<script src="./learning.js"></script>
+<script src="./ui.js"></script>
+<script src="./install.js"></script><p id="sourceNote">126 câu theo Word: 71 câu có vị trí trong đề gốc, 55 câu bổ sung chưa tìm thấy bản trùng. Thi thử chỉ lấy câu có đáp án ảnh khớp duy nhất với phương án.</p>
+</body></html>
